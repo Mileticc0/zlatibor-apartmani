@@ -82,6 +82,23 @@
     <div class="wrap kontakt-mreza">
       <div class="forma-blok" id="upit">
         <h2>Upit za smeštaj</h2>
+        <div class="kal-blok">
+          <h3 class="kal-naslov">Slobodni termini</h3>
+          <p class="tekst-2 kal-uputstvo">Izaberite dolazak i odlazak u kalendaru ili upišite datume ispod.</p>
+          <div class="kalendar" data-kalendar data-izvor="assets/data/zauzeto.json" data-prati="apartman">
+          <div class="kal-vrh">
+            <button class="kal-strelica" type="button" data-kal="nazad" aria-label="Prethodni mesec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            <button class="kal-strelica" type="button" data-kal="napred" aria-label="Sledeći mesec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="kal-meseci"></div>
+          <ul class="kal-legenda">
+            <li><span class="kal-znak" aria-hidden="true"></span>Slobodno</li>
+            <li><span class="kal-znak zauzeto" aria-hidden="true"></span>Zauzeto</li>
+            <li><span class="kal-znak izabrano" aria-hidden="true"></span>Vaši datumi</li>
+          </ul>
+          <p class="kal-poruka" aria-live="polite"></p>
+        </div><!-- Zauzeti datumi: assets/data/zauzeto.json -->
+        </div>
         <!-- OVDE IDE AVELLA BOOKING WIDGET -->
         <form class="forma" id="forma-upit" action="https://api.web3forms.com/submit" method="POST" novalidate>
           <input type="hidden" name="access_key" value="[WEB3FORMS KLJUČ]"><!-- OD KLIJENTA / AVELLA: Web3Forms ključ -->

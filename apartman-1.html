@@ -129,7 +129,32 @@
     </div>
   </section>
 
-  <section class="sekcija-mala" aria-labelledby="drugi-naslov" style="padding-top:0">
+  <section class="sekcija pesak" aria-labelledby="termini-naslov">
+    <div class="wrap mreza-12">
+      <div data-kol="1-4" data-pojava>
+        <h2 id="termini-naslov">Slobodni termini</h2>
+        <p class="tekst-2">Izaberite datum dolaska, pa datum odlaska. Precrtani dani su zauzeti.</p>
+      </div>
+      <div data-kol="6-7" data-pojava>
+        <div class="kalendar" data-kalendar data-izvor="assets/data/zauzeto.json" data-apartman="1">
+          <div class="kal-vrh">
+            <button class="kal-strelica" type="button" data-kal="nazad" aria-label="Prethodni mesec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            <button class="kal-strelica" type="button" data-kal="napred" aria-label="Sledeći mesec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="kal-meseci"></div>
+          <ul class="kal-legenda">
+            <li><span class="kal-znak" aria-hidden="true"></span>Slobodno</li>
+            <li><span class="kal-znak zauzeto" aria-hidden="true"></span>Zauzeto</li>
+            <li><span class="kal-znak izabrano" aria-hidden="true"></span>Vaši datumi</li>
+          </ul>
+          <p class="kal-poruka" aria-live="polite"></p>
+        </div><!-- Zauzeti datumi: assets/data/zauzeto.json -->
+        <p style="margin-top:24px"><a class="dugme" href="kontakt.html?apartman=1#upit" data-kal-link>Pošalji upit</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sekcija-mala" aria-labelledby="drugi-naslov">
     <div class="wrap">
       <h2 id="drugi-naslov" style="font-size:clamp(2rem,3.6vw,3rem)" data-pojava>Drugi apartmani</h2>
       <div class="drugi-ap">

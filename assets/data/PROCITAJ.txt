@@ -1,0 +1,15 @@
+ZAUZETI DATUMI ZA KALENDAR
+
+Fajl: zauzeto.json. Za svaki apartman upiši rezervacije ovako:
+
+{
+  "apartmani": {
+    "1": [ { "od": "2027-01-10", "do": "2027-01-14" } ],
+    "2": [],
+    "3": []
+  }
+}
+
+"od" = dan kad gost dolazi, "do" = dan kad gost odlazi.
+Noć dana odlaska je opet slobodna (sledeći gost može da dođe tog dana).
+Datumi uvek u obliku GGGG-MM-DD. Posle izmene sajt odmah prikazuje nove zauzete dane.

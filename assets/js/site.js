@@ -220,6 +220,11 @@
         if (o.getAttribute('data-id') === izbor) o.selected = true;
       });
     }
+    // ?dolazak=2027-01-10&odlazak=2027-01-14 → datumi u formi (iz kalendara na stranici apartmana)
+    ['dolazak', 'odlazak'].forEach(function (k) {
+      var v = new URLSearchParams(location.search).get(k);
+      if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) forma.elements[k].value = v;
+    });
 
     var EN = document.documentElement.lang === 'en';
     var poruke = EN ? {
@@ -339,4 +344,196 @@
       mete.get(t).push(el);
     });
   }
+})();
+
+/* ---------- Kalendar slobodnih termina ----------
+   Zauzeti datumi su u assets/data/zauzeto.json:
+   { "apartmani": { "1": [ { "od": "2027-01-10", "do": "2027-01-14" } ] } }
+   "od" = dan dolaska gosta, "do" = dan odlaska (ta noć je opet slobodna). */
+(function () {
+  'use strict';
+  var kalendari = document.querySelectorAll('[data-kalendar]');
+  if (!kalendari.length) return;
+  var EN = document.documentElement.lang === 'en';
+  var T = EN ? {
+    slobodno: 'available', zauzeto: 'booked', danas: 'today',
+    dolazak: 'Choose your arrival date.',
+    odlazak: function (d) { return 'Arrival ' + d + '. Now choose your departure date.'; },
+    preklapanje: 'Some nights in that range are booked. Choose other dates.',
+    zauzetDan: 'That day is booked. Choose a free day.',
+    izabrano: function (n, a, b) { return n + (n === 1 ? ' night' : ' nights') + ': ' + a + ' – ' + b + '.'; },
+    nedostupno: 'The calendar is not available right now. Send an enquiry and we will reply with free dates.'
+  } : {
+    slobodno: 'slobodno', zauzeto: 'zauzeto', danas: 'danas',
+    dolazak: 'Izaberite datum dolaska.',
+    odlazak: function (d) { return 'Dolazak ' + d + '. Sada izaberite datum odlaska.'; },
+    preklapanje: 'Neke noći u tom periodu su zauzete. Izaberite druge datume.',
+    zauzetDan: 'Taj dan je zauzet. Izaberite slobodan dan.',
+    izabrano: function (n, a, b) { return n + (n % 10 === 1 && n % 100 !== 11 ? ' noć' : ' noći') + ': ' + a + ' – ' + b + '.'; },
+    nedostupno: 'Kalendar trenutno nije dostupan. Pošaljite upit i javićemo vam slobodne termine.'
+  };
+  var LOC = EN ? 'en-GB' : 'sr-Latn-RS';
+  var fMesec = new Intl.DateTimeFormat(LOC, { month: 'long', year: 'numeric' });
+  var fDanIme = new Intl.DateTimeFormat(LOC, { weekday: 'short' });
+  var fPuno = new Intl.DateTimeFormat(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  var fKratko = new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short' });
+
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var kljuc = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  var izKljuca = function (k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
+  var plusDana = function (d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  var danas = new Date(); danas.setHours(0, 0, 0, 0);
+  var danasK = kljuc(danas);
+
+  var podaci = null, greska = false, cekanje = [];
+  var ucitaj = function (izvor, gotovo) {
+    if (podaci || greska) return gotovo();
+    cekanje.push(gotovo);
+    if (cekanje.length > 1) return;
+    fetch(izvor, { cache: 'no-cache' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) { podaci = j || {}; })
+      .catch(function () { greska = true; })
+      .then(function () { cekanje.forEach(function (f) { f(); }); cekanje = []; });
+  };
+  // zauzete noći jednog apartmana; bez izabranog apartmana noć je zauzeta samo ako su svi zauzeti
+  var zauzeteNoci = function (id) {
+    var ap = (podaci && podaci.apartmani) || {};
+    var skup = function (lista) {
+      var s = {};
+      (lista || []).forEach(function (r) {
+        if (!r || !r.od || !r.do) return;
+        for (var d = izKljuca(r.od), kraj = izKljuca(r.do); d < kraj; d = plusDana(d, 1)) s[kljuc(d)] = true;
+      });
+      return s;
+    };
+    if (id) return skup(ap[id]);
+    var ids = Object.keys(ap); if (!ids.length) return {};
+    var skupovi = ids.map(function (i) { return skup(ap[i]); }), sve = {};
+    Object.keys(skupovi[0]).forEach(function (k) {
+      if (skupovi.every(function (s) { return s[k]; })) sve[k] = true;
+    });
+    return sve;
+  };
+
+  Array.prototype.forEach.call(kalendari, function (kal) {
+    var meseciEl = kal.querySelector('.kal-meseci');
+    var poruka = kal.querySelector('.kal-poruka');
+    var nazad = kal.querySelector('[data-kal="nazad"]'), napred = kal.querySelector('[data-kal="napred"]');
+    var forma = document.getElementById('forma-upit');
+    var izbor = kal.hasAttribute('data-prati') && forma ? forma.elements.apartman : null;
+    var link = document.querySelector('[data-kal-link]');
+    var stalniId = kal.getAttribute('data-apartman');
+    var pomeraj = 0, zauzeto = {}, od = null, doD = null;
+
+    var apId = function () {
+      if (stalniId) return stalniId;
+      if (!izbor) return null;
+      var o = izbor.options[izbor.selectedIndex];
+      return o ? o.getAttribute('data-id') : null;
+    };
+    var brojMeseci = function () { return kal.clientWidth >= 620 ? 2 : 1; };
+    var slobodanPeriod = function (a, b) {
+      for (var d = izKljuca(a); kljuc(d) < b; d = plusDana(d, 1)) if (zauzeto[kljuc(d)]) return false;
+      return true;
+    };
+
+    var crtaj = function () {
+      var n = brojMeseci(), html = '';
+      var prvi = new Date(danas.getFullYear(), danas.getMonth() + pomeraj, 1);
+      for (var m = 0; m < n; m++) {
+        var mesec = new Date(prvi.getFullYear(), prvi.getMonth() + m, 1);
+        var ime = fMesec.format(mesec);
+        html += '<div class="kal-mesec"><h3>' + ime + '</h3><div class="kal-dani" role="group" aria-label="' + ime + '">';
+        for (var i = 0; i < 7; i++) html += '<span class="kal-dan-ime" aria-hidden="true">' + fDanIme.format(new Date(2024, 0, 1 + i)).replace('.', '') + '</span>';
+        var prazno = (mesec.getDay() + 6) % 7;
+        for (var j = 0; j < prazno; j++) html += '<span aria-hidden="true"></span>';
+        for (var d = new Date(mesec); d.getMonth() === mesec.getMonth(); d = plusDana(d, 1)) {
+          var k = kljuc(d), kl = ['kal-dan'], prosli = k < danasK, z = zauzeto[k];
+          if (z) kl.push('zauzeto');
+          if (k === danasK) kl.push('danas');
+          if (od && k === od) kl.push('pocetak');
+          if (doD && k === doD) kl.push('kraj');
+          if (od && doD && k > od && k < doD) kl.push('u-opsegu');
+          var oznaka = fPuno.format(d) + ', ' + (z ? T.zauzeto : T.slobodno) + (k === danasK ? ', ' + T.danas : '');
+          html += '<button type="button" class="' + kl.join(' ') + '" data-d="' + k + '"' + (prosli ? ' disabled' : '') +
+            ' aria-label="' + oznaka + '"' + ((od === k || doD === k) ? ' aria-pressed="true"' : '') + '>' + d.getDate() + '</button>';
+        }
+        html += '</div></div>';
+      }
+      meseciEl.innerHTML = html;
+      nazad.disabled = pomeraj <= 0;
+      napred.disabled = pomeraj >= 18;
+    };
+
+    var javi = function (tekst) { poruka.textContent = tekst || ''; };
+    var opisi = function () {
+      if (greska) return javi(T.nedostupno);
+      if (od && doD) {
+        var noci = Math.round((izKljuca(doD) - izKljuca(od)) / 864e5);
+        javi(T.izabrano(noci, fKratko.format(izKljuca(od)), fKratko.format(izKljuca(doD))));
+      } else if (od) javi(T.odlazak(fKratko.format(izKljuca(od))));
+      else javi(T.dolazak);
+    };
+    var prenesi = function () {
+      if (forma) {
+        ['dolazak', 'odlazak'].forEach(function (ime) {
+          var v = ime === 'dolazak' ? (od || '') : (doD || '');
+          var polje = forma.elements[ime];
+          if (polje.value !== v) { polje.value = v; polje.dispatchEvent(new Event('input', { bubbles: true })); }
+        });
+        if (od) forma.elements.odlazak.min = od;
+      }
+      if (link && stalniId) {
+        var q = '?apartman=' + stalniId + (od ? '&dolazak=' + od : '') + (doD ? '&odlazak=' + doD : '');
+        link.setAttribute('href', 'kontakt.html' + q + '#upit');
+      }
+    };
+
+    meseciEl.addEventListener('click', function (e) {
+      var b = e.target.closest('.kal-dan');
+      if (!b || b.disabled) return;
+      var k = b.getAttribute('data-d');
+      if (od && !doD && k > od) {
+        if (slobodanPeriod(od, k)) doD = k;
+        else { javi(T.preklapanje); return; }
+      } else {
+        if (zauzeto[k]) { javi(T.zauzetDan); return; }
+        od = k; doD = null;
+      }
+      crtaj(); opisi(); prenesi();
+      var isti = meseciEl.querySelector('[data-d="' + k + '"]');
+      if (isti) isti.focus();
+    });
+    nazad.addEventListener('click', function () { if (pomeraj > 0) { pomeraj--; crtaj(); } });
+    napred.addEventListener('click', function () { if (pomeraj < 18) { pomeraj++; crtaj(); } });
+
+    // ručno upisani datumi u formi → kalendar
+    var izForme = function () {
+      if (!forma) return;
+      var a = forma.elements.dolazak.value, b = forma.elements.odlazak.value;
+      od = a && a >= danasK ? a : null;
+      doD = od && b && b > od ? b : null;
+      if (od) {
+        var m = izKljuca(od);
+        pomeraj = Math.min(18, Math.max(0, (m.getFullYear() - danas.getFullYear()) * 12 + m.getMonth() - danas.getMonth()));
+      }
+    };
+    if (forma) {
+      ['dolazak', 'odlazak'].forEach(function (ime) {
+        forma.elements[ime].addEventListener('change', function () { izForme(); crtaj(); opisi(); });
+      });
+    }
+    if (izbor) izbor.addEventListener('change', function () { zauzeto = zauzeteNoci(apId()); crtaj(); });
+
+    var sirina = 0;
+    window.addEventListener('resize', function () {
+      if (Math.abs(kal.clientWidth - sirina) > 20) { sirina = kal.clientWidth; crtaj(); }
+    });
+
+    izForme(); crtaj(); opisi(); sirina = kal.clientWidth;
+    ucitaj(kal.getAttribute('data-izvor'), function () {
+      zauzeto = zauzeteNoci(apId()); crtaj(); opisi();
+    });
+  });
 })();
