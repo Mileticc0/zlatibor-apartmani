@@ -279,8 +279,9 @@
 
       var kljuc = forma.elements.access_key.value;
       if (!kljuc || kljuc.indexOf('[') === 0) {
-        status.className = 'forma-status neuspeh';
-        status.textContent = poruke.kljuc;
+        // Web3Forms ključ još nije upisan: upit se ne šalje, samo se prikaže zahvalnica
+        if (window.console) console.warn('Web3Forms ključ nije podešen – upit nije poslat.');
+        pokaziHvala();
         return;
       }
       var dugmeSlanje = forma.querySelector('button[type=submit]');
@@ -289,19 +290,54 @@
       fetch(forma.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(forma) })
         .then(function (r) { return r.json().then(function (d) { return { ok: r.ok && d.success, d: d }; }); })
         .then(function (res) {
-          if (res.ok) {
-            status.className = 'forma-status uspeh';
-            status.textContent = poruke.uspeh;
-            forma.reset();
-          } else {
-            throw new Error(res.d && res.d.message);
-          }
+          if (!res.ok) throw new Error(res.d && res.d.message);
+          dugmeSlanje.disabled = false; dugmeSlanje.textContent = staroIme;
+          pokaziHvala();
         })
         .catch(function () {
+          dugmeSlanje.disabled = false; dugmeSlanje.textContent = staroIme;
           status.className = 'forma-status neuspeh';
           status.textContent = poruke.greska;
-        })
-        .then(function () { dugmeSlanje.disabled = false; dugmeSlanje.textContent = staroIme; status.focus(); });
+          status.focus();
+        });
+    });
+
+    // ---------- Zahvalnica posle slanja
+    var hvala = document.getElementById('hvala');
+    var kalBlok = document.querySelector('.kal-blok');
+    var mirno = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var datum = function (v) {
+      if (!v) return '';
+      var p = v.split('-');
+      return new Intl.DateTimeFormat(EN ? 'en-GB' : 'sr-Latn-RS', { day: 'numeric', month: 'short' }).format(new Date(+p[0], +p[1] - 1, +p[2]));
+    };
+    var pokaziHvala = function () {
+      if (!hvala) return;
+      var el = forma.elements, delovi = [];
+      if (el.apartman && el.apartman.selectedIndex > 0) delovi.push(el.apartman.options[el.apartman.selectedIndex].text);
+      if (el.dolazak.value && el.odlazak.value) delovi.push(datum(el.dolazak.value) + ' – ' + datum(el.odlazak.value));
+      if (el.osobe.value) delovi.push(el.osobe.value + ' ' + (EN ? (el.osobe.value === '1' ? 'guest' : 'guests') : (+el.osobe.value % 10 >= 2 && +el.osobe.value % 10 <= 4 && (+el.osobe.value % 100 < 12 || +el.osobe.value % 100 > 14) ? 'osobe' : 'osoba')));
+      var det = hvala.querySelector('.hvala-detalji');
+      det.textContent = delovi.join(' · '); det.hidden = !delovi.length;
+      var skloni = [forma].concat(kalBlok ? [kalBlok] : []);
+      skloni.forEach(function (x) { x.classList.add('odlazi'); });
+      setTimeout(function () {
+        skloni.forEach(function (x) { x.hidden = true; x.classList.remove('odlazi'); });
+        hvala.hidden = false;
+        hvala.scrollIntoView({ block: 'center', behavior: mirno ? 'auto' : 'smooth' });
+        requestAnimationFrame(function () { requestAnimationFrame(function () { hvala.classList.add('je-prikazano'); }); });
+        hvala.focus({ preventScroll: true });
+      }, mirno ? 0 : 220);
+    };
+    var noviUpit = hvala && hvala.querySelector('[data-novi-upit]');
+    if (noviUpit) noviUpit.addEventListener('click', function () {
+      forma.reset();
+      Array.prototype.forEach.call(forma.querySelectorAll('[aria-invalid]'), function (p) { p.setAttribute('aria-invalid', 'false'); });
+      hvala.classList.remove('je-prikazano'); hvala.hidden = true;
+      forma.hidden = false; if (kalBlok) kalBlok.hidden = false;
+      forma.elements.dolazak.dispatchEvent(new Event('change'));
+      (kalBlok || forma).scrollIntoView({ block: 'start', behavior: mirno ? 'auto' : 'smooth' });
+      forma.elements.ime.focus({ preventScroll: true });
     });
   }
 
