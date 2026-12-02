@@ -1,0 +1,3 @@
+Ovde idu fotografije apartmana.
+Ime fajla mora biti tacno kao u SLIKE-LISTA.md (npr. apartman-1-dnevna.jpg).
+Cim fajl stoji ovde, sajt ga sam prikaze umesto okvira.
